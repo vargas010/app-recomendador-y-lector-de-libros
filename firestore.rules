@@ -1,0 +1,33 @@
+// Reglas Firestore (production-friendly, básicas)
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Solo lectura pública (opcional) para cache de libros
+    match /books_cache/{bookId} {
+      allow read;
+      allow write: if false; // solo CF/servidor deberían escribir
+    }
+
+    // Recomendaciones por usuario: solo el dueño puede leer
+    match /recommendations/{userId} {
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if false; // generadas por función, no desde cliente
+    }
+
+    // Datos del usuario
+    match /users/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+
+      // Subcolecciones
+      match /{sub=**}/{docId} {
+        allow read, write: if request.auth != null && request.auth.uid == userId;
+      }
+    }
+
+    // Por defecto, negar
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
